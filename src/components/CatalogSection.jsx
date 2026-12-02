@@ -5,12 +5,13 @@ import { normalizeText, matchesSearchQuery } from '../lib/searchUtils';
 
 const CATEGORIES = [
   { id: 'all', label: 'Todos' },
-  { id: 'ramos', label: 'Ramos' },
   { id: 'llaveros', label: 'Llaveros' },
-  { id: 'peluches', label: 'Peluches' },
-  { id: 'personajes', label: 'Personajes' },
+  { id: 'ramos', label: 'Ramos' },
+  { id: 'flores', label: 'Flores' },
   { id: 'snoopy', label: 'Snoopy' },
-  { id: 'personalizados', label: 'Personalizados' }
+  { id: 'personalizados', label: 'Personalizados' },
+  { id: 'personajes', label: 'Personajes' },
+  { id: 'peluches', label: 'Peluches' }
 ];
 
 const productInCategory = (p, catId) => {
@@ -127,7 +128,7 @@ export default function CatalogSection({ products, onOpenDetail, onAddToCart }) 
 
   return (
     <section id="catalogo" className="max-w-7xl mx-auto px-3 sm:px-4 py-8 sm:py-10">
-      
+
       {/* Title */}
       <div className="text-center mb-6 sm:mb-8">
         <h3 className="text-2xl sm:text-4xl font-black text-[#590d22] tracking-tight">
@@ -140,7 +141,7 @@ export default function CatalogSection({ products, onOpenDetail, onAddToCart }) 
 
       {/* Controls Bar */}
       <div className="space-y-3.5 mb-6 sm:mb-8">
-        
+
         {/* Search Input Container */}
         <div ref={searchContainerRef} className="max-w-md mx-auto relative px-1">
           <div className="relative">
@@ -165,12 +166,12 @@ export default function CatalogSection({ products, onOpenDetail, onAddToCart }) 
             />
             <Search className="w-4 h-4 text-[#800f2f]/50 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             {searchTerm && (
-              <button 
+              <button
                 type="button"
-                onClick={() => { 
-                  setSearchTerm(''); 
-                  setShowSuggestions(false); 
-                  setCurrentPage(1); 
+                onClick={() => {
+                  setSearchTerm('');
+                  setShowSuggestions(false);
+                  setCurrentPage(1);
                 }}
                 className="absolute right-4 top-1/2 -translate-y-1/2 p-1 text-[#800f2f]/50 hover:text-[#590d22] cursor-pointer"
               >
@@ -222,11 +223,10 @@ export default function CatalogSection({ products, onOpenDetail, onAddToCart }) 
                 className="group flex flex-col items-center gap-1 shrink-0 w-[60px] sm:w-[84px] snap-start cursor-pointer"
               >
                 <span
-                  className={`p-[2.5px] rounded-full transition-all duration-300 ${
-                    isActive
-                      ? 'bg-gradient-to-tr from-[#ffb703] via-[#ff4d6d] to-[#c9184a] scale-105 shadow-md shadow-[#ff4d6d]/30'
-                      : 'bg-[#ffccd5] group-hover:bg-[#ff8fa3]'
-                  }`}
+                  className={`p-[2.5px] rounded-full transition-all duration-300 ${isActive
+                    ? 'bg-gradient-to-tr from-[#ffb703] via-[#ff4d6d] to-[#c9184a] scale-105 shadow-md shadow-[#ff4d6d]/30'
+                    : 'bg-[#ffccd5] group-hover:bg-[#ff8fa3]'
+                    }`}
                 >
                   <span className="block p-[2.5px] rounded-full bg-[#fff0f3]">
                     <img
@@ -240,9 +240,8 @@ export default function CatalogSection({ products, onOpenDetail, onAddToCart }) 
                   </span>
                 </span>
                 <span
-                  className={`w-full truncate text-center text-[11px] sm:text-xs leading-tight transition-colors ${
-                    isActive ? 'font-black text-[#ff4d6d]' : 'font-bold text-[#590d22]'
-                  }`}
+                  className={`w-full truncate text-center text-[11px] sm:text-xs leading-tight transition-colors ${isActive ? 'font-black text-[#ff4d6d]' : 'font-bold text-[#590d22]'
+                    }`}
                 >
                   {cat.label}
                 </span>
@@ -292,11 +291,10 @@ export default function CatalogSection({ products, onOpenDetail, onAddToCart }) 
               <button
                 key={pageNum}
                 onClick={() => handlePageChange(pageNum)}
-                className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full font-bold text-xs sm:text-sm transition-all cursor-pointer ${
-                  currentPage === pageNum
-                    ? 'bg-[#ff4d6d] text-white shadow-md scale-105'
-                    : 'bg-white text-[#590d22] border border-[#ffccd5] hover:bg-[#fff0f3]'
-                }`}
+                className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full font-bold text-xs sm:text-sm transition-all cursor-pointer ${currentPage === pageNum
+                  ? 'bg-[#ff4d6d] text-white shadow-md scale-105'
+                  : 'bg-white text-[#590d22] border border-[#ffccd5] hover:bg-[#fff0f3]'
+                  }`}
               >
                 {pageNum}
               </button>

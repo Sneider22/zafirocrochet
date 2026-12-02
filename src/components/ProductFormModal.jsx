@@ -4,12 +4,13 @@ import { supabase } from '../lib/supabase';
 import { optimizeImage } from '../lib/imageUtils';
 
 const CATEGORY_OPTIONS = [
-  { id: 'ramos', label: '🌹 Ramos' },
   { id: 'llaveros', label: '🔑 Llaveros' },
-  { id: 'peluches', label: '🧸 Peluches' },
-  { id: 'personajes', label: '🎭 Personajes' },
+  { id: 'ramos', label: '🌹 Ramos' },
+  { id: 'flores', label: '🌸 Flores' },
   { id: 'snoopy', label: '🐶 Snoopy' },
-  { id: 'personalizados', label: '✨ Personalizados' }
+  { id: 'personalizados', label: '✨ Personalizados' },
+  { id: 'personajes', label: '🎭 Personajes' },
+  { id: 'peluches', label: '🧸 Peluches' }
 ];
 
 export default function ProductFormModal({ isOpen, onClose, editingProduct, onSaveProduct }) {
