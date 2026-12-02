@@ -105,7 +105,13 @@ export default function App() {
           console.error("Error fetching products:", error);
           setProducts(initialProducts);
         } else {
-          setProducts(data || []);
+          const sorted = [...(data || [])].sort((a, b) => {
+            const orderA = typeof a.sort_order === 'number' ? a.sort_order : -1;
+            const orderB = typeof b.sort_order === 'number' ? b.sort_order : -1;
+            if (orderA !== orderB) return orderA - orderB;
+            return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+          });
+          setProducts(sorted);
         }
       } catch (err) {
         console.error("Fetch error:", err);
@@ -176,6 +182,35 @@ export default function App() {
     if (error) { showToast('Error eliminando producto', 'error'); return; }
     setProducts(prev => prev.filter(p => p.id !== id));
     showToast("Producto eliminado", "info");
+  };
+
+  const handleReorderProducts = async (orderedProducts) => {
+    const updatedList = orderedProducts.map((p, idx) => ({ ...p, sort_order: idx }));
+
+    if (supabase) {
+      const changed = updatedList.filter((p, idx) => {
+        const prev = products.find(orig => orig.id === p.id);
+        return !prev || prev.sort_order !== idx;
+      });
+
+      if (changed.length > 0) {
+        const results = await Promise.all(
+          changed.map(p =>
+            supabase.from('products').update({ sort_order: p.sort_order }).eq('id', p.id)
+          )
+        );
+        const firstError = results.find(r => r.error)?.error;
+        if (firstError) {
+          console.error('Error saving product order:', firstError);
+          showToast('Error al guardar el orden en Supabase', 'error');
+          return false;
+        }
+      }
+    }
+
+    setProducts(updatedList);
+    showToast('¡Orden del catálogo actualizado! ✨', 'success');
+    return true;
   };
 
   const handleExportJSON = () => {
@@ -262,6 +297,7 @@ export default function App() {
         }}
         onToggleOffer={handleToggleOffer}
         onDeleteProduct={handleDeleteProduct}
+        onReorderProducts={handleReorderProducts}
         onExportJSON={handleExportJSON}
       />
 

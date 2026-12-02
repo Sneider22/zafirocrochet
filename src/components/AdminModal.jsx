@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Plus, Edit2, Trash2, Tag, Download, Search, CheckSquare, Package, Database, Lock, Loader2, LogOut } from 'lucide-react';
+import { X, Plus, Edit2, Trash2, Tag, Download, Search, CheckSquare, Package, Database, Lock, Loader2, LogOut, ArrowUpDown, ChevronUp, ChevronDown, GripVertical, Check } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { matchesSearchQuery } from '../lib/searchUtils';
 
@@ -28,6 +28,7 @@ export default function AdminModal({
   onOpenProductForm, 
   onToggleOffer, 
   onDeleteProduct, 
+  onReorderProducts,
   onExportJSON
 }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -36,6 +37,10 @@ export default function AdminModal({
   const [loggingIn, setLoggingIn] = useState(false);
   const [activeTab, setActiveTab] = useState('products'); // 'products', 'todos', 'backup'
   const [searchQuery, setSearchQuery] = useState('');
+  const [isReorderMode, setIsReorderMode] = useState(false);
+  const [reorderList, setReorderList] = useState([]);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [draggedIdx, setDraggedIdx] = useState(null);
 
   // Semáforo Pendientes state
   const [todos, setTodos] = useState(() => {
@@ -195,6 +200,30 @@ export default function AdminModal({
     matchesSearchQuery(p, searchQuery)
   );
 
+  const startReorderMode = () => {
+    setSearchQuery('');
+    setReorderList([...products]);
+    setIsReorderMode(true);
+  };
+
+  const moveProduct = (fromIdx, toIdx) => {
+    if (toIdx < 0 || toIdx >= reorderList.length || fromIdx === toIdx) return;
+    setReorderList(prev => {
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
+    });
+  };
+
+  const handleSaveOrder = async () => {
+    if (!onReorderProducts) return;
+    setSavingOrder(true);
+    const ok = await onReorderProducts(reorderList);
+    setSavingOrder(false);
+    if (ok) setIsReorderMode(false);
+  };
+
   const filteredTodos = todos.filter(t => todoFilter === 'all' || t.status === todoFilter);
 
   return (
@@ -316,83 +345,201 @@ export default function AdminModal({
               {/* TAB 1: PRODUCTS MANAGER */}
               {activeTab === 'products' && (
                 <div className="space-y-4">
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-                    <div className="relative w-full sm:w-72">
-                      <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Buscar producto a editar..."
-                        className="w-full pl-9 pr-3 py-2 rounded-full border border-[#ffccd5] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#ff8fa3]"
-                      />
-                      <Search className="w-4 h-4 text-[#800f2f]/50 absolute left-3 top-1/2 -translate-y-1/2" />
-                    </div>
-
-                    <button
-                      onClick={() => onOpenProductForm(null)}
-                      className="w-full sm:w-auto px-4 py-2.5 rounded-full bg-gradient-to-r from-[#ff8fa3] to-[#ff4d6d] text-white text-xs font-extrabold shadow-md flex items-center justify-center gap-2 hover:shadow-lg cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" /> Nuevo Producto
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[55vh] overflow-y-auto custom-scrollbar pr-1">
-                    {filteredAdminProducts.map(p => {
-                      const isOffer = !!(p.old_price || p.oldPrice);
-                      return (
-                        <div key={p.id} className="flex items-center gap-3 p-2.5 rounded-2xl bg-white border border-[#ffccd5] shadow-sm hover:shadow-md transition-all">
-                          <img
-                            src={p.image || (p.images && p.images[0]) || 'logo.jpg'}
-                            alt={p.name}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-14 h-14 object-cover rounded-xl border border-[#ffccd5]"
-                            onError={(e) => { e.target.src = 'logo.jpg'; }}
+                  {!isReorderMode ? (
+                    <>
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                        <div className="relative w-full sm:w-72">
+                          <input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Buscar producto a editar..."
+                            className="w-full pl-9 pr-3 py-2 rounded-full border border-[#ffccd5] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#ff8fa3]"
                           />
+                          <Search className="w-4 h-4 text-[#800f2f]/50 absolute left-3 top-1/2 -translate-y-1/2" />
+                        </div>
 
-                          <div className="flex-1 min-w-0">
-                            <h4 className="font-extrabold text-[#590d22] text-xs truncate">{p.name}</h4>
-                            <div className="text-xs text-[#800f2f]/80 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                              <span className="font-extrabold text-[#ff4d6d]">${p.price.toFixed(2)}</span>
-                              {isOffer && (
-                                <span className="bg-rose-100 text-rose-600 text-[10px] font-bold px-1.5 py-0.5 rounded">
-                                  OF: ${Number(p.old_price || p.oldPrice).toFixed(2)}
-                                </span>
-                              )}
+                        <div className="flex items-center gap-2 w-full sm:w-auto">
+                          <button
+                            onClick={startReorderMode}
+                            className="flex-1 sm:flex-initial px-4 py-2.5 rounded-full border border-[#ffccd5] bg-[#fff0f3] text-[#590d22] text-xs font-extrabold flex items-center justify-center gap-1.5 hover:bg-[#ffccd5]/50 transition-colors cursor-pointer"
+                            title="Cambiar orden de productos"
+                          >
+                            <ArrowUpDown className="w-4 h-4 text-[#ff4d6d]" /> Ordenar
+                          </button>
+
+                          <button
+                            onClick={() => onOpenProductForm(null)}
+                            className="flex-1 sm:flex-initial px-4 py-2.5 rounded-full bg-gradient-to-r from-[#ff8fa3] to-[#ff4d6d] text-white text-xs font-extrabold shadow-md flex items-center justify-center gap-2 hover:shadow-lg cursor-pointer"
+                          >
+                            <Plus className="w-4 h-4" /> Nuevo Producto
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[55vh] overflow-y-auto custom-scrollbar pr-1">
+                        {filteredAdminProducts.map(p => {
+                          const isOffer = !!(p.old_price || p.oldPrice);
+                          return (
+                            <div key={p.id} className="flex items-center gap-3 p-2.5 rounded-2xl bg-white border border-[#ffccd5] shadow-sm hover:shadow-md transition-all">
+                              <img
+                                src={p.image || (p.images && p.images[0]) || 'logo.jpg'}
+                                alt={p.name}
+                                loading="lazy"
+                                decoding="async"
+                                className="w-14 h-14 object-cover rounded-xl border border-[#ffccd5]"
+                                onError={(e) => { e.target.src = 'logo.jpg'; }}
+                              />
+
+                              <div className="flex-1 min-w-0">
+                                <h4 className="font-extrabold text-[#590d22] text-xs truncate">{p.name}</h4>
+                                <div className="text-xs text-[#800f2f]/80 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                                  <span className="font-extrabold text-[#ff4d6d]">${p.price.toFixed(2)}</span>
+                                  {isOffer && (
+                                    <span className="bg-rose-100 text-rose-600 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                                      OF: ${Number(p.old_price || p.oldPrice).toFixed(2)}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="flex flex-col gap-1">
+                                <button
+                                  onClick={() => onOpenProductForm(p)}
+                                  className="p-1.5 rounded-full bg-[#fff0f3] text-[#590d22] hover:bg-[#ff4d6d] hover:text-white transition-colors"
+                                  title="Editar"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+
+                                <button
+                                  onClick={() => onToggleOffer(p.id)}
+                                  className={`p-1.5 rounded-full transition-colors ${
+                                    isOffer ? 'bg-rose-500 text-white' : 'bg-[#fff0f3] text-[#590d22] hover:bg-rose-100 hover:text-rose-600'
+                                  }`}
+                                  title={isOffer ? 'Quitar Oferta' : 'Marcar Oferta'}
+                                >
+                                  <Tag className="w-3.5 h-3.5" />
+                                </button>
+
+                                <button
+                                  onClick={() => onDeleteProduct(p.id)}
+                                  className="p-1.5 rounded-full bg-rose-50 text-rose-500 hover:bg-rose-600 hover:text-white transition-colors"
+                                  title="Eliminar"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 bg-[#fff0f3] p-3 rounded-2xl border border-[#ffccd5]">
+                        <p className="text-xs font-bold text-[#590d22] text-center sm:text-left">
+                          Arrastra desde el ícono ⋮⋮ o usa las flechas para subir o bajar cada producto.
+                        </p>
+                        <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+                          <button
+                            onClick={() => setIsReorderMode(false)}
+                            disabled={savingOrder}
+                            className="flex-1 sm:flex-initial px-4 py-2 rounded-full border border-[#ffccd5] bg-white text-[#590d22] text-xs font-bold hover:bg-[#fff0f3] transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            onClick={handleSaveOrder}
+                            disabled={savingOrder}
+                            className="flex-1 sm:flex-initial px-4 py-2 rounded-full bg-gradient-to-r from-[#ff8fa3] to-[#ff4d6d] text-white text-xs font-extrabold shadow-md flex items-center justify-center gap-1.5 hover:shadow-lg cursor-pointer disabled:opacity-70"
+                          >
+                            {savingOrder ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                            {savingOrder ? 'Guardando...' : 'Guardar orden'}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2 max-h-[50vh] overflow-y-auto custom-scrollbar pr-1">
+                        {reorderList.map((p, idx) => (
+                          <div
+                            key={p.id}
+                            data-reorder-idx={idx}
+                            draggable
+                            onDragStart={() => setDraggedIdx(idx)}
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={() => {
+                              if (draggedIdx !== null && draggedIdx !== idx) {
+                                moveProduct(draggedIdx, idx);
+                              }
+                              setDraggedIdx(null);
+                            }}
+                            onDragEnd={() => setDraggedIdx(null)}
+                            className={`flex items-center gap-2 sm:gap-3 p-2.5 rounded-2xl bg-white border transition-all ${
+                              draggedIdx === idx ? 'border-[#ff4d6d] bg-[#fff0f3] shadow-md scale-[0.99]' : 'border-[#ffccd5] shadow-sm'
+                            }`}
+                          >
+                            <div
+                              className="p-1.5 -ml-1 text-[#ff8fa3] hover:text-[#ff4d6d] cursor-grab active:cursor-grabbing touch-none shrink-0"
+                              title="Arrastrar para reordenar"
+                              onTouchStart={() => setDraggedIdx(idx)}
+                              onTouchMove={(e) => {
+                                if (draggedIdx === null) return;
+                                const touch = e.touches[0];
+                                const el = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('[data-reorder-idx]');
+                                if (el) {
+                                  const targetIdx = Number(el.getAttribute('data-reorder-idx'));
+                                  if (!Number.isNaN(targetIdx) && targetIdx !== draggedIdx) {
+                                    moveProduct(draggedIdx, targetIdx);
+                                    setDraggedIdx(targetIdx);
+                                  }
+                                }
+                              }}
+                              onTouchEnd={() => setDraggedIdx(null)}
+                              onTouchCancel={() => setDraggedIdx(null)}
+                            >
+                              <GripVertical className="w-4 h-4" />
+                            </div>
+                            <span className="w-7 h-7 rounded-full bg-[#fff0f3] text-[#ff4d6d] text-[11px] font-black flex items-center justify-center shrink-0">
+                              #{idx + 1}
+                            </span>
+                            <img
+                              src={p.image || (p.images && p.images[0]) || 'logo.jpg'}
+                              alt={p.name}
+                              loading="lazy"
+                              decoding="async"
+                              className="w-11 h-11 object-cover rounded-xl border border-[#ffccd5] shrink-0"
+                              onError={(e) => { e.target.src = 'logo.jpg'; }}
+                            />
+                            <div className="flex-1 min-w-0">
+                              <h4 className="font-extrabold text-[#590d22] text-xs truncate">{p.name}</h4>
+                              <span className="text-[11px] font-bold text-[#ff4d6d]">${p.price.toFixed(2)}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => moveProduct(idx, idx - 1)}
+                                disabled={idx === 0}
+                                className="p-2 rounded-full bg-[#fff0f3] text-[#590d22] hover:bg-[#ff4d6d] hover:text-white disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                                title="Subir"
+                              >
+                                <ChevronUp className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => moveProduct(idx, idx + 1)}
+                                disabled={idx === reorderList.length - 1}
+                                className="p-2 rounded-full bg-[#fff0f3] text-[#590d22] hover:bg-[#ff4d6d] hover:text-white disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                                title="Bajar"
+                              >
+                                <ChevronDown className="w-4 h-4" />
+                              </button>
                             </div>
                           </div>
-
-                          <div className="flex flex-col gap-1">
-                            <button
-                              onClick={() => onOpenProductForm(p)}
-                              className="p-1.5 rounded-full bg-[#fff0f3] text-[#590d22] hover:bg-[#ff4d6d] hover:text-white transition-colors"
-                              title="Editar"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-
-                            <button
-                              onClick={() => onToggleOffer(p.id)}
-                              className={`p-1.5 rounded-full transition-colors ${
-                                isOffer ? 'bg-rose-500 text-white' : 'bg-[#fff0f3] text-[#590d22] hover:bg-rose-100 hover:text-rose-600'
-                              }`}
-                              title={isOffer ? 'Quitar Oferta' : 'Marcar Oferta'}
-                            >
-                              <Tag className="w-3.5 h-3.5" />
-                            </button>
-
-                            <button
-                              onClick={() => onDeleteProduct(p.id)}
-                              className="p-1.5 rounded-full bg-rose-50 text-rose-500 hover:bg-rose-600 hover:text-white transition-colors"
-                              title="Eliminar"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
 
