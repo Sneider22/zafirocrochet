@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { X, Plus, Edit2, Trash2, Tag, Download, Search, CheckSquare, Package, Database, Lock, Loader2, LogOut, ArrowUpDown, ChevronUp, ChevronDown, GripVertical, Check } from 'lucide-react';
+import { X, Plus, Edit2, Trash2, Tag, Download, Search, CheckSquare, Package, Database, Lock, Loader2, LogOut, ArrowUpDown, ChevronUp, ChevronDown, GripVertical, Check, Image as ImageIcon } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { matchesSearchQuery } from '../lib/searchUtils';
+import { optimizeImage } from '../lib/imageUtils';
 
 // Supabase Auth requiere un email: el usuario se traduce a usuario@zafirocrochet.local
 const ADMIN_EMAIL_DOMAIN = 'zafirocrochet.local';
@@ -12,12 +13,13 @@ const toAdminEmail = (user) => {
 
 const normalizeTodo = (item) => {
   if (typeof item === 'string') {
-    return { id: 'local_' + Math.random().toString(36).substring(2, 9), title: item, status: 'red' };
+    return { id: 'local_' + Math.random().toString(36).substring(2, 9), title: item, status: 'red', image_url: null };
   }
   return {
     id: item.id || 'local_' + Math.random().toString(36).substring(2, 9),
     title: item.title || item.name || '',
-    status: item.status || 'red'
+    status: item.status || 'red',
+    image_url: item.image_url || item.image || null
   };
 };
 
@@ -54,6 +56,19 @@ export default function AdminModal({
     }
   });
   const [newTodoTitle, setNewTodoTitle] = useState('');
+  const [newTodoImageFile, setNewTodoImageFile] = useState(null);
+  const [newTodoImagePreview, setNewTodoImagePreview] = useState('');
+  const [addingTodo, setAddingTodo] = useState(false);
+
+  const [editingTodoId, setEditingTodoId] = useState(null);
+  const [editingTodoTitle, setEditingTodoTitle] = useState('');
+  const [editingTodoImageUrl, setEditingTodoImageUrl] = useState('');
+  const [editingTodoImageFile, setEditingTodoImageFile] = useState(null);
+  const [editingTodoImagePreview, setEditingTodoImagePreview] = useState('');
+  const [savingTodoEdit, setSavingTodoEdit] = useState(false);
+
+  const [previewTodoImage, setPreviewTodoImage] = useState(null);
+
   const [todoFilter, setTodoFilter] = useState('all'); // 'all', 'red', 'yellow', 'green'
   const [loadingTodos, setLoadingTodos] = useState(false);
 
@@ -130,27 +145,85 @@ export default function AdminModal({
     setUsername('');
   };
 
+  const uploadTodoImage = async (file) => {
+    if (!supabase || !file) return null;
+    const optimized = await optimizeImage(file);
+    const ext = optimized.name.split('.').pop();
+    const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
+    const filePath = `todos/${fileName}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('product-images')
+      .upload(filePath, optimized, { upsert: true });
+
+    if (uploadError) throw uploadError;
+
+    const { data: publicData } = supabase.storage
+      .from('product-images')
+      .getPublicUrl(filePath);
+
+    return publicData.publicUrl;
+  };
+
+  const handleNewTodoImageSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (newTodoImagePreview) URL.revokeObjectURL(newTodoImagePreview);
+    setNewTodoImageFile(file);
+    setNewTodoImagePreview(URL.createObjectURL(file));
+    e.target.value = '';
+  };
+
+  const clearNewTodoImage = () => {
+    if (newTodoImagePreview) URL.revokeObjectURL(newTodoImagePreview);
+    setNewTodoImageFile(null);
+    setNewTodoImagePreview('');
+  };
+
   const handleAddTodo = async (e) => {
     e.preventDefault();
-    if (!newTodoTitle.trim()) return;
+    if (!newTodoTitle.trim() || addingTodo) return;
 
     const titleText = newTodoTitle.trim();
+    const imageFileToUpload = newTodoImageFile;
+    const localPreview = newTodoImagePreview;
+
+    setAddingTodo(true);
+    let uploadedImageUrl = null;
+
+    if (supabase && imageFileToUpload) {
+      try {
+        uploadedImageUrl = await uploadTodoImage(imageFileToUpload);
+      } catch (err) {
+        console.error("Error uploading todo image:", err);
+        alert("No se pudo subir la imagen del pedido.");
+        setAddingTodo(false);
+        return;
+      }
+    }
+
     const tempItem = {
       id: 'temp_' + Date.now(),
       title: titleText,
-      status: 'red'
+      status: 'red',
+      image_url: uploadedImageUrl || localPreview || null
     };
 
     const updatedList = [tempItem, ...todos];
     setTodos(updatedList);
     localStorage.setItem('adminTodos', JSON.stringify(updatedList));
     setNewTodoTitle('');
+    setNewTodoImageFile(null);
+    setNewTodoImagePreview('');
 
     if (supabase) {
       try {
+        const payload = { title: titleText, status: 'red' };
+        if (uploadedImageUrl) payload.image_url = uploadedImageUrl;
+
         const { data, error } = await supabase
           .from('todos')
-          .insert({ title: titleText, status: 'red' })
+          .insert(payload)
           .select()
           .single();
 
@@ -161,11 +234,89 @@ export default function AdminModal({
             localStorage.setItem('adminTodos', JSON.stringify(newList));
             return newList;
           });
+        } else if (error) {
+          console.error("Error saving todo to Supabase:", error);
+          if (uploadedImageUrl) {
+            alert("El pedido se guardó localmente, pero revisa que exista la columna image_url en la tabla todos de Supabase.");
+          }
         }
       } catch (err) {
         console.error("Error saving todo to Supabase:", err);
       }
     }
+    setAddingTodo(false);
+  };
+
+  const startEditingTodo = (todo) => {
+    if (editingTodoImagePreview) URL.revokeObjectURL(editingTodoImagePreview);
+    setEditingTodoId(todo.id);
+    setEditingTodoTitle(todo.title || '');
+    setEditingTodoImageUrl(todo.image_url || '');
+    setEditingTodoImageFile(null);
+    setEditingTodoImagePreview('');
+  };
+
+  const cancelEditingTodo = () => {
+    if (editingTodoImagePreview) URL.revokeObjectURL(editingTodoImagePreview);
+    setEditingTodoId(null);
+    setEditingTodoTitle('');
+    setEditingTodoImageUrl('');
+    setEditingTodoImageFile(null);
+    setEditingTodoImagePreview('');
+  };
+
+  const handleEditTodoImageSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (editingTodoImagePreview) URL.revokeObjectURL(editingTodoImagePreview);
+    setEditingTodoImageFile(file);
+    setEditingTodoImagePreview(URL.createObjectURL(file));
+    e.target.value = '';
+  };
+
+  const handleSaveTodoEdit = async (id) => {
+    if (!editingTodoTitle.trim() || savingTodoEdit) return;
+    setSavingTodoEdit(true);
+
+    let finalImageUrl = editingTodoImageUrl || null;
+    if (supabase && editingTodoImageFile) {
+      try {
+        finalImageUrl = await uploadTodoImage(editingTodoImageFile);
+      } catch (err) {
+        console.error("Error uploading edited todo image:", err);
+        alert("No se pudo subir la nueva imagen.");
+        setSavingTodoEdit(false);
+        return;
+      }
+    } else if (!supabase && editingTodoImagePreview) {
+      finalImageUrl = editingTodoImagePreview;
+    }
+
+    const updatedTitle = editingTodoTitle.trim();
+    const updatedList = todos.map(t =>
+      t.id === id ? { ...t, title: updatedTitle, image_url: finalImageUrl } : t
+    );
+    setTodos(updatedList);
+    localStorage.setItem('adminTodos', JSON.stringify(updatedList));
+
+    if (supabase && (typeof id === 'number' || (typeof id === 'string' && !id.startsWith('local_') && !id.startsWith('temp_')))) {
+      try {
+        const { error } = await supabase
+          .from('todos')
+          .update({ title: updatedTitle, image_url: finalImageUrl })
+          .eq('id', id);
+
+        if (error) {
+          console.error("Error updating todo in Supabase:", error);
+          alert("Error al guardar en Supabase. Verifica que exista la columna image_url en la tabla todos.");
+        }
+      } catch (err) {
+        console.error("Error updating todo in Supabase:", err);
+      }
+    }
+
+    setSavingTodoEdit(false);
+    cancelEditingTodo();
   };
 
   const handleUpdateStatus = async (id, newStatus) => {
@@ -548,22 +699,61 @@ export default function AdminModal({
                 <div className="space-y-3.5 max-w-2xl mx-auto">
                   
                   {/* Single-line Add Form (Default Red Status) */}
-                  <form onSubmit={handleAddTodo} className="flex items-center gap-2 bg-[#fff0f3] p-1.5 rounded-full border border-[#ffccd5]">
-                    <input
-                      type="text"
-                      value={newTodoTitle}
-                      onChange={(e) => setNewTodoTitle(e.target.value)}
-                      placeholder="Añadir pedido (ej: Snoopy aviador para el viernes)..."
-                      className="flex-1 bg-transparent px-3 py-1.5 text-xs sm:text-sm font-medium text-[#590d22] placeholder-[#800f2f]/50 focus:outline-none"
-                    />
+                  <form onSubmit={handleAddTodo} className="space-y-2">
+                    <div className="flex items-center gap-1.5 bg-[#fff0f3] p-1.5 rounded-full border border-[#ffccd5]">
+                      <input
+                        type="text"
+                        value={newTodoTitle}
+                        onChange={(e) => setNewTodoTitle(e.target.value)}
+                        placeholder="Añadir pedido (ej: Snoopy aviador para el viernes)..."
+                        className="flex-1 min-w-0 bg-transparent px-3 py-1.5 text-xs sm:text-sm font-medium text-[#590d22] placeholder-[#800f2f]/50 focus:outline-none"
+                      />
 
-                    <button
-                      type="submit"
-                      className="w-8 h-8 rounded-full bg-gradient-to-r from-[#ff8fa3] to-[#ff4d6d] text-white font-black shadow-md hover:shadow-lg active:scale-95 transition-all flex items-center justify-center cursor-pointer shrink-0"
-                      title="Añadir pedido"
-                    >
-                      <Plus className="w-5 h-5 stroke-[2.5]" />
-                    </button>
+                      <label
+                        className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+                          newTodoImagePreview
+                            ? 'bg-[#ff4d6d]/15 text-[#ff4d6d]'
+                            : 'bg-white text-[#800f2f]/70 hover:text-[#ff4d6d] border border-[#ffccd5]'
+                        }`}
+                        title="Adjuntar foto de referencia"
+                      >
+                        <ImageIcon className="w-4 h-4" />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleNewTodoImageSelect}
+                          className="hidden"
+                        />
+                      </label>
+
+                      <button
+                        type="submit"
+                        disabled={addingTodo}
+                        className="w-8 h-8 rounded-full bg-gradient-to-r from-[#ff8fa3] to-[#ff4d6d] text-white font-black shadow-md hover:shadow-lg active:scale-95 transition-all flex items-center justify-center cursor-pointer shrink-0 disabled:opacity-60"
+                        title="Añadir pedido"
+                      >
+                        {addingTodo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-5 h-5 stroke-[2.5]" />}
+                      </button>
+                    </div>
+
+                    {newTodoImagePreview && (
+                      <div className="flex items-center gap-2 px-3 py-1.5 bg-[#fff0f3] rounded-2xl border border-[#ffccd5] w-fit">
+                        <img
+                          src={newTodoImagePreview}
+                          alt="Vista previa"
+                          className="w-10 h-10 object-cover rounded-lg border border-[#ffccd5]"
+                        />
+                        <span className="text-[11px] font-bold text-[#590d22]">Foto adjunta</span>
+                        <button
+                          type="button"
+                          onClick={clearNewTodoImage}
+                          className="p-1 rounded-full bg-white text-rose-500 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer"
+                          title="Quitar foto"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
                   </form>
 
                   {/* Combined Filter & Counter Bar */}
@@ -603,18 +793,112 @@ export default function AdminModal({
                           green: { bg: 'bg-emerald-50 border-emerald-200', text: 'text-emerald-800' }
                         }[todo.status || 'red'];
 
+                        const isEditingThis = editingTodoId === todo.id;
+                        const editPreviewSrc = editingTodoImagePreview || editingTodoImageUrl;
+
+                        if (isEditingThis) {
+                          return (
+                            <div
+                              key={todo.id}
+                              className={`p-3.5 rounded-2xl border shadow-sm space-y-2.5 transition-all ${statusConfig.bg}`}
+                            >
+                              <input
+                                type="text"
+                                value={editingTodoTitle}
+                                onChange={(e) => setEditingTodoTitle(e.target.value)}
+                                placeholder="Detalle del pedido..."
+                                className="w-full px-3 py-2 rounded-xl bg-white border border-[#ffccd5] text-xs sm:text-sm font-semibold text-[#590d22] focus:outline-none focus:ring-2 focus:ring-[#ff8fa3]"
+                              />
+
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  {editPreviewSrc && (
+                                    <div className="relative">
+                                      <img
+                                        src={editPreviewSrc}
+                                        alt="Referencia"
+                                        className="w-11 h-11 object-cover rounded-xl border border-[#ffccd5] bg-white"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          if (editingTodoImagePreview) URL.revokeObjectURL(editingTodoImagePreview);
+                                          setEditingTodoImageFile(null);
+                                          setEditingTodoImagePreview('');
+                                          setEditingTodoImageUrl('');
+                                        }}
+                                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center shadow cursor-pointer"
+                                        title="Quitar imagen"
+                                      >
+                                        <X className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  )}
+
+                                  <label className="px-3 py-1.5 rounded-full bg-white border border-[#ffccd5] text-[#590d22] text-xs font-bold flex items-center gap-1.5 hover:bg-[#fff0f3] cursor-pointer transition-colors">
+                                    <ImageIcon className="w-3.5 h-3.5 text-[#ff4d6d]" />
+                                    {editPreviewSrc ? 'Cambiar foto' : 'Agregar foto'}
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      onChange={handleEditTodoImageSelect}
+                                      className="hidden"
+                                    />
+                                  </label>
+                                </div>
+
+                                <div className="flex items-center gap-1.5 ml-auto">
+                                  <button
+                                    type="button"
+                                    onClick={cancelEditingTodo}
+                                    disabled={savingTodoEdit}
+                                    className="px-3 py-1.5 rounded-full bg-white border border-[#ffccd5] text-[#590d22] text-xs font-bold hover:bg-[#fff0f3] cursor-pointer disabled:opacity-50"
+                                  >
+                                    Cancelar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSaveTodoEdit(todo.id)}
+                                    disabled={savingTodoEdit || !editingTodoTitle.trim()}
+                                    className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#ff8fa3] to-[#ff4d6d] text-white text-xs font-extrabold shadow-sm flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                                  >
+                                    {savingTodoEdit ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                                    Guardar
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        }
+
                         return (
                           <div 
                             key={todo.id} 
                             className={`p-3.5 rounded-2xl border shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-all ${statusConfig.bg}`}
                           >
-                            <div className="flex-1 min-w-0">
-                              <p className={`text-xs sm:text-sm font-extrabold ${statusConfig.text}`}>
+                            <div className="flex items-center gap-3 flex-1 min-w-0 w-full">
+                              {todo.image_url && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewTodoImage(todo.image_url)}
+                                  className="shrink-0 rounded-xl overflow-hidden border border-[#ffccd5] bg-white hover:scale-105 transition-transform cursor-pointer shadow-sm"
+                                  title="Ver foto completa"
+                                >
+                                  <img
+                                    src={todo.image_url}
+                                    alt={todo.title}
+                                    loading="lazy"
+                                    decoding="async"
+                                    className="w-12 h-12 sm:w-14 sm:h-14 object-cover"
+                                  />
+                                </button>
+                              )}
+                              <p className={`text-xs sm:text-sm font-extrabold break-words min-w-0 ${statusConfig.text}`}>
                                 {todo.title}
                               </p>
                             </div>
 
-                            {/* Semáforo Switcher & Delete Button */}
+                            {/* Semáforo Switcher, Edit & Delete Buttons */}
                             <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 pt-2 sm:pt-0 border-black/5">
                               
                               <div className="flex items-center gap-1 bg-white/80 p-1 rounded-full border border-black/10 shadow-inner">
@@ -647,13 +931,23 @@ export default function AdminModal({
                                 </button>
                               </div>
 
-                              <button
-                                onClick={() => handleDeleteTodo(todo.id)}
-                                className="p-1.5 rounded-full bg-white text-rose-500 hover:bg-rose-500 hover:text-white transition-all border border-rose-200 cursor-pointer"
-                                title="Eliminar pedido"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  onClick={() => startEditingTodo(todo)}
+                                  className="p-1.5 rounded-full bg-white text-[#590d22] hover:bg-[#ff4d6d] hover:text-white transition-all border border-[#ffccd5] cursor-pointer"
+                                  title="Editar pedido"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+
+                                <button
+                                  onClick={() => handleDeleteTodo(todo.id)}
+                                  className="p-1.5 rounded-full bg-white text-rose-500 hover:bg-rose-500 hover:text-white transition-all border border-rose-200 cursor-pointer"
+                                  title="Eliminar pedido"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
                             </div>
 
                           </div>
@@ -694,6 +988,30 @@ export default function AdminModal({
         )}
 
       </div>
+
+      {/* Lightbox para ver la foto del pedido en grande */}
+      {previewTodoImage && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setPreviewTodoImage(null)}
+        >
+          <div className="relative max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setPreviewTodoImage(null)}
+              className="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-white text-[#590d22] shadow-lg flex items-center justify-center hover:bg-[#ff4d6d] hover:text-white transition-colors cursor-pointer"
+              title="Cerrar"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <img
+              src={previewTodoImage}
+              alt="Referencia del pedido"
+              className="w-full max-h-[80vh] object-contain rounded-2xl bg-white shadow-2xl"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
