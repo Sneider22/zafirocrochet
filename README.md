@@ -13,6 +13,11 @@ Tienda en línea y panel de administración de **Zafiro Crochet**, una marca de 
 | :---: | :---: | :---: | :---: |
 | <a href="docs/screenshots/01-inicio.jpg"><img src="docs/screenshots/01-inicio.jpg" width="190" alt="Inicio con carrusel de creaciones"></a> | <a href="docs/screenshots/02-catalogo.jpg"><img src="docs/screenshots/02-catalogo.jpg" width="190" alt="Catálogo con categorías tipo historias"></a> | <a href="docs/screenshots/03-producto.jpg"><img src="docs/screenshots/03-producto.jpg" width="190" alt="Detalle de producto con galería"></a> | <a href="docs/screenshots/04-carrito.jpg"><img src="docs/screenshots/04-carrito.jpg" width="190" alt="Carrito con envío por WhatsApp"></a> |
 
+| Login (admin) | Catálogo (admin)| Checklist (admin) | Respaldo |
+| :---: | :---: | :---: | :---: |
+| <a href="docs/screenshots/05-login.jpg"><img src="docs/screenshots/05-login.jpg" width="190" alt="Login con usuario y contraseña"></a> | <a href="docs/screenshots/06-catalogo-admin.jpg"><img src="docs/screenshots/06-catalogo-admin.jpg" width="190" alt="Gestión del catálogo desde el panel de administración"></a> | <a href="docs/screenshots/07-checklist.jpg"><img src="docs/screenshots/07-checklist.jpg" width="190" alt="Lista de pedidos pendientes con semáforo de estatus"></a> | <a href="docs/screenshots/08-respaldo.jpg"><img src="docs/screenshots/08-respaldo.jpg" width="190" alt="Exportación de respaldo del catálogo en JSON"></a> |
+
+
 <sub>Vista en celular. Haz clic en una captura para verla en tamaño completo.</sub>
 
 ---
