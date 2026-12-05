@@ -63,6 +63,6 @@ Tienda en línea y panel de administración de **Zafiro Crochet**, una marca de 
 
 ---
 
-Sigue a la marca en [Instagram (@zafirocrochet_ve)](https://www.instagram.com/zafirocrochet_ve/)
+Sigue a la marca en Instagram [(@zafirocrochet_ve)](https://www.instagram.com/zafirocrochet_ve/)
 
 &copy; Zafiro Crochet · Caracas, Venezuela
