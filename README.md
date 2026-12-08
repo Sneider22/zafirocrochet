@@ -1,9 +1,13 @@
+<div align="center">
+
 # Zafiro Crochet 🧶
 
-[![Instagram](https://img.shields.io/badge/Instagram-@zafirocrochet__ve-E4405F?style=for-the-badge&logo=instagram&logoColor=white)](https://www.instagram.com/zafirocrochet_ve/)
-[![Tienda en vivo](https://img.shields.io/badge/Tienda-zafirocrochet.vercel.app-ff4d6d?style=for-the-badge&logo=vercel&logoColor=white)](https://zafirocrochet.vercel.app/)
-
 Tienda en línea y panel de administración de **Zafiro Crochet**, una marca de piezas tejidas a mano en Caracas, Venezuela. Los clientes exploran el catálogo y envían su pedido por WhatsApp; la administradora gestiona productos, precios, ofertas y pedidos desde un panel privado, sin tocar código.
+
+<a href="https://zafirocrochet.vercel.app/"><img src="docs/badges/tienda.svg" alt="Tienda: zafirocrochet.vercel.app" height="28"></a>
+<a href="https://www.instagram.com/zafirocrochet_ve/"><img src="docs/badges/instagram.svg" alt="Instagram: @zafirocrochet_ve" height="28"></a>
+
+</div>
 
 ---
 
@@ -60,6 +64,59 @@ Tienda en línea y panel de administración de **Zafiro Crochet**, una marca de 
 | Imágenes | Supabase Storage |
 | Iconos | Lucide React |
 | Despliegue | Vercel |
+
+---
+
+## Estructura del proyecto
+
+<details>
+<summary>Ver la organización de carpetas</summary>
+
+```text
+zafirocrochet/
+├── index.html                 Punto de entrada de Vite
+├── src/
+│   ├── App.jsx                Estado de la tienda, carga del catálogo desde Supabase y carrito
+│   ├── main.jsx               Montaje de la aplicación
+│   ├── index.css              Estilos globales y utilidades de Tailwind
+│   ├── components/
+│   │   ├── Header.jsx               Encabezado con búsqueda y acceso al carrito
+│   │   ├── Hero.jsx                 Carrusel de creaciones
+│   │   ├── InfoBar.jsx              Barra de información de la marca
+│   │   ├── CatalogSection.jsx       Catálogo con categorías tipo historias
+│   │   ├── OffersSection.jsx        Productos en oferta
+│   │   ├── SuggestionsSection.jsx   Sugerencias de productos
+│   │   ├── ProductCard.jsx          Tarjeta de producto
+│   │   ├── ProductDetailModal.jsx   Detalle con galería y cantidad
+│   │   ├── CartModal.jsx            Carrito, caja de regalo y envío por WhatsApp
+│   │   ├── AdminModal.jsx           Panel de administración y pedidos pendientes
+│   │   ├── ProductFormModal.jsx     Crear y editar productos
+│   │   ├── FaqSection.jsx           Preguntas frecuentes
+│   │   ├── WhatsAppFAB.jsx          Botón flotante de WhatsApp
+│   │   └── Toast.jsx                Avisos breves
+│   ├── lib/
+│   │   ├── supabase.js        Cliente de Supabase
+│   │   ├── imageUtils.js      Ajuste de las fotos a 1600 px antes de subirlas
+│   │   └── searchUtils.js     Búsqueda tolerante a acentos
+│   └── data/products.js       Catálogo de respaldo
+├── public/                    Logo, fotos de productos y del empaque
+├── docs/
+│   ├── screenshots/           Capturas de este README
+│   └── badges/                Etiquetas del encabezado y del autor
+├── .env.example               Variables de entorno de Supabase
+├── tailwind.config.js
+└── vite.config.js
+```
+
+</details>
+
+---
+
+## Autor
+
+Desarrollado por **Sneider Araque**.
+
+<a href="https://github.com/Sneider22"><img src="docs/badges/github.svg" alt="GitHub: Sneider22" height="28"></a>
 
 ---
 
